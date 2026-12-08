@@ -22,7 +22,6 @@
         };
     </script>
     <link rel="stylesheet" href="css/common.css">
-    <script type="text/javascript" src="https://sandbox.web.squarecdn.com/v1/square.js"></script>
     <style>
         .service-option {
             transition: all 0.2s ease;
@@ -198,12 +197,11 @@
             </div>
 
             <!-- Optional Square deposit -->
-            <section class="border-t pt-6">
+            <section id="deposit-section" class="border-t pt-6 hidden">
                 <h2 class="text-lg font-medium mb-1">Optional deposit</h2>
-                <p class="text-sm text-gray-500 mb-4">Pay a $50 deposit now with Square (sandbox). Or skip and we’ll invoice after confirming.</p>
+                <p class="text-sm text-gray-500 mb-4">Pay a $50 deposit now. Or skip and we’ll invoice after confirming.</p>
                 <div id="payment-status" class="text-sm mb-3 hidden"></div>
                 <div id="card-container" class="mb-2"></div>
-                <p class="text-xs text-gray-400">Sandbox test card: 4111 1111 1111 1111 · any future date · any CVV</p>
             </section>
 
             <!-- Hidden Formspree fields -->
@@ -226,8 +224,7 @@
         Happy Home Cleaning LLC · Winter Haven, FL
     </footer>
 
-    <script src="js/mobile-menu.js" defer></script>
-    <script src="js/booking-flow.js" defer></script>
+    <script src="script.js"></script>
     <script>
         // —— Simple service catalog (short & specific) ——
         const SERVICES = [
@@ -310,21 +307,37 @@
             renderServices(preselect);
         });
 
-        // —— Square (sandbox) ——
-        // Replace with your real Sandbox Application ID + Location ID
-        const appId = 'sandbox-sq0idb-XXXXXXXXXXXXXXXXXXXXXXXX';
-        const locationId = 'XXXXXXXXXXXXXXXXXXXXXXXX';
+        // —— Square deposit (OFF until configured) ——
+        // Leave appId/locationId empty and the deposit section stays hidden; bookings
+        // still work through the form. To enable: fill in the PRODUCTION Application ID and
+        // Location ID from the Square dashboard and set environment to 'production'.
+        // NOTE: this only collects a card token; a server must charge it via Square's
+        // Payments API before a deposit is actually taken.
+        const SQUARE_CONFIG = { appId: '', locationId: '', environment: 'production' };
         let card = null;
 
+        function loadSquareSdk() {
+            return new Promise((resolve, reject) => {
+                const s = document.createElement('script');
+                s.src = SQUARE_CONFIG.environment === 'sandbox'
+                    ? 'https://sandbox.web.squarecdn.com/v1/square.js'
+                    : 'https://web.squarecdn.com/v1/square.js';
+                s.onload = resolve;
+                s.onerror = reject;
+                document.head.appendChild(s);
+            });
+        }
+
         async function initSquare() {
-            if (!window.Square) return;
+            if (!SQUARE_CONFIG.appId || !SQUARE_CONFIG.locationId) return;
             try {
-                const payments = Square.payments(appId, locationId);
+                await loadSquareSdk();
+                const payments = Square.payments(SQUARE_CONFIG.appId, SQUARE_CONFIG.locationId);
                 card = await payments.card();
                 await card.attach('#card-container');
+                document.getElementById('deposit-section').classList.remove('hidden');
             } catch (e) {
-                document.getElementById('card-container').innerHTML =
-                    '<p class="text-sm text-amber-700 bg-amber-50 p-3 rounded-xl">Card form appears after you add Square Application ID & Location ID. Booking still works without deposit.</p>';
+                card = null; // deposit stays hidden; booking still works without it
             }
         }
         window.addEventListener('load', initSquare);
@@ -386,7 +399,6 @@
         });
     </script>
 
-<script src="js/script.js"></script>
 
 </body>
 </html>
